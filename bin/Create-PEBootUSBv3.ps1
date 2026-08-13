@@ -1,11 +1,10 @@
 <#
 .SYNOPSIS
-    RS Group PE Deployment Tool – Create Bootable USB
+    RS Group PE Deployment Tool – Create Bootable USB (USB only)
 .DESCRIPTION
-    Partition first, download with progress, copy with robocopy.
-    V3.6 – Fixed disk count, partition label "E-PEBoot", rescan syntax.
+    V3.7 – Fixed diskpart offline/online unsupported, fixed rescan syntax, fixed selection, label E-PEBoot.
 .NOTES
-    Version 3.6 – Stable.
+    Requires administrator privileges.
 #>
 
 # 用户配置
@@ -28,7 +27,7 @@ function Show-Header {
     Clear-Host
     Write-Host ""
     Write-Host "===============================================================================" -ForegroundColor Cyan
-    Write-Host "RS Group PE Creator V3.6 (USB Only)"
+    Write-Host "RS Group PE Creator V3.7 (USB Only)"
     Write-Host "===============================================================================" -ForegroundColor Cyan
     Write-Host ""
 }
@@ -187,12 +186,12 @@ Read-Host "Press Enter to continue"
 Show-Header
 Write-Host "Available USB disks" -ForegroundColor Cyan
 $usbDisks = Get-UsbDisks
-if (-not $usbDisks) {
+if (-not $usbDisks -or $usbDisks.Count -eq 0) {
     Write-Host "No USB disk found (>=1GB)." -ForegroundColor Red
     Read-Host "Press Enter"
     exit
 }
-$diskCount = @($usbDisks).Count   # 修正：使用 @() 确保 Count 可用
+$diskCount = $usbDisks.Count
 $i=1
 foreach ($d in $usbDisks) {
     $sizeGB = [math]::Round($d.Size/1GB,2)
@@ -200,9 +199,15 @@ foreach ($d in $usbDisks) {
     $i++
 }
 $choice = Read-Host "Select number (1-$diskCount)"
+# 验证输入
+if (-not ($choice -match '^\d+$')) {
+    Write-Host "Invalid input (must be a number)." -ForegroundColor Red
+    Read-Host "Press Enter"
+    exit
+}
 $choiceNum = [int]$choice - 1
 if ($choiceNum -lt 0 -or $choiceNum -ge $diskCount) {
-    Write-Host "Invalid." -ForegroundColor Red
+    Write-Host "Invalid selection." -ForegroundColor Red
     Read-Host "Press Enter"
     exit
 }
@@ -210,7 +215,7 @@ $SelectedDisk = $usbDisks[$choiceNum]
 $DiskSerial = $SelectedDisk.SerialNumber
 if (-not $DiskSerial) { $DiskSerial = $SelectedDisk.UniqueId }
 if (-not $DiskSerial) {
-    Write-Host "Cannot get unique identifier. Try another USB." -ForegroundColor Red
+    Write-Host "Cannot get unique identifier for this disk. Please try another USB." -ForegroundColor Red
     Read-Host "Press Enter"
     exit
 }
@@ -240,19 +245,18 @@ try {
     exit
 }
 
-# 4. Partitioning with dynamic disk number
+# 4. Partitioning with rescan and serial tracking (no offline/online)
 Show-Header
 Write-Host "Partitioning USB drive..." -ForegroundColor Cyan
 
-# rescan
+# 执行 rescan
 Write-Host "Refreshing disk list..." -ForegroundColor Gray
-$rescanScript = "rescan`nexit"
 $rescanFile = "$env:TEMP\rescan.txt"
-$rescanScript | Out-File -FilePath $rescanFile -Encoding ASCII
+"rescan" | Out-File -FilePath $rescanFile -Encoding ASCII
 & diskpart /s $rescanFile
 Remove-Item $rescanFile -Force -ErrorAction SilentlyContinue
 
-# Find disk by serial
+# 通过序列号重新获取磁盘
 $diskObj = Get-Disk | Where-Object { $_.SerialNumber -eq $DiskSerial -or $_.UniqueId -eq $DiskSerial } | Select-Object -First 1
 if (-not $diskObj) {
     Write-Host "ERROR: Cannot find the selected USB disk (serial $DiskSerial)." -ForegroundColor Red
@@ -263,11 +267,9 @@ if (-not $diskObj) {
 $CurrentDiskNumber = $diskObj.Number
 Write-Host "Disk re-identified as number $CurrentDiskNumber" -ForegroundColor Green
 
-# diskpart script with offline/online and label "E-PEBoot"
+# diskpart 脚本（移除了 offline/online）
 $diskPartScript = @"
 select disk $CurrentDiskNumber
-offline disk
-online disk
 clean
 convert mbr
 
@@ -382,8 +384,8 @@ Write-Host "====================================================================
 Write-Host "SUCCESS! PE USB created." -ForegroundColor Green
 Write-Host "===============================================================================" -ForegroundColor Green
 Write-Host ""
-Write-Host "E-PEBoot: $letter1 (FAT32)"
-Write-Host "E-Data: $letter2 (NTFS)  -- Drivers & ISO folder"
+Write-Host "E-PEBoot partition: $letter1 (FAT32)"
+Write-Host "E-Data partition: $letter2 (NTFS)  -- Drivers & ISO folder"
 Write-Host ""
 Write-Host "You can now boot from this USB." -ForegroundColor White
 Remove-Item -Path $extractFolder -Recurse -Force -ErrorAction SilentlyContinue
