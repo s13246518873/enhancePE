@@ -3,9 +3,9 @@
     RS Group PE Deployment Tool – Create Bootable USB (USB only)
 .DESCRIPTION
     Partition first, download with progress, copy with robocopy.
-    V3.5 – Uses serial number to track disk, rescan before partition, resets offline/online.
+    V3.6 – Fixed rescan syntax, renamed WINPE to E-PEBoot.
 .NOTES
-    Version 3.5 – Stable disk handling.
+    Version 3.6
 #>
 
 # 用户配置
@@ -24,14 +24,11 @@ $Script:DriverSubDirs = @(
     "Latitude_7350"
 )
 
-# Helper functions (Show-Header, Test-Admin, Get-FreeDriveLetters, Get-UsbDisks, Invoke-DiskPart, Download-PE, Merge-BootWim, Create-DriverDirs, Copy-PEToUSB, Copy-ESDFromSMB)
-# 为了节省篇幅，此处省略（完全同 V3.4），仅修改分区核心逻辑，完整代码见下方汇总。
-
 function Show-Header {
     Clear-Host
     Write-Host ""
     Write-Host "===============================================================================" -ForegroundColor Cyan
-    Write-Host "RS Group PE Creator V3.5 (USB Only)"
+    Write-Host "RS Group PE Creator V3.6 (USB Only)"
     Write-Host "===============================================================================" -ForegroundColor Cyan
     Write-Host ""
 }
@@ -210,14 +207,10 @@ if ($choiceNum -lt 0 -or $choiceNum -ge $diskCount) {
     exit
 }
 $SelectedDisk = $usbDisks[$choiceNum]
-# 保存序列号
 $DiskSerial = $SelectedDisk.SerialNumber
+if (-not $DiskSerial) { $DiskSerial = $SelectedDisk.UniqueId }
 if (-not $DiskSerial) {
-    # 如果没有 SerialNumber，尝试 UniqueId
-    $DiskSerial = $SelectedDisk.UniqueId
-}
-if (-not $DiskSerial) {
-    Write-Host "Cannot get unique identifier for this disk. Please try another USB." -ForegroundColor Red
+    Write-Host "Cannot get unique identifier. Try another USB." -ForegroundColor Red
     Read-Host "Press Enter"
     exit
 }
@@ -236,7 +229,7 @@ Write-Host "Type CONFIRM to proceed"
 $confirm = Read-Host ">"
 if ($confirm -ne "CONFIRM") { Write-Host "Cancelled." -ForegroundColor Yellow; exit }
 
-# 3. Get drive letters
+# 3. Drive letters
 try {
     $letters = Get-FreeDriveLetters
     $letter1 = $letters[0]
@@ -247,27 +240,29 @@ try {
     exit
 }
 
-# 4. Partitioning with dynamic disk number
+# 4. Partitioning with rescan and dynamic disk
 Show-Header
 Write-Host "Partitioning USB drive..." -ForegroundColor Cyan
 
-# 先 rescan
+# Rescan disks
 Write-Host "Refreshing disk list..." -ForegroundColor Gray
-& diskpart /s (echo rescan | Out-File -FilePath "$env:TEMP\rescan.txt" -Encoding ASCII; "$env:TEMP\rescan.txt")
-Remove-Item "$env:TEMP\rescan.txt" -Force -ErrorAction SilentlyContinue
+$rescanScript = "rescan`nexit"
+$rescanFile = "$env:TEMP\rescan.txt"
+$rescanScript | Out-File -FilePath $rescanFile -Encoding ASCII
+& diskpart /s $rescanFile
+Remove-Item $rescanFile -Force -ErrorAction SilentlyContinue
 
-# 通过序列号重新获取磁盘
+# Re-identify by serial
 $diskObj = Get-Disk | Where-Object { $_.SerialNumber -eq $DiskSerial -or $_.UniqueId -eq $DiskSerial } | Select-Object -First 1
 if (-not $diskObj) {
-    Write-Host "ERROR: Cannot find the selected USB disk (serial $DiskSerial)." -ForegroundColor Red
-    Write-Host "Please re-plug the USB and restart the script." -ForegroundColor Yellow
+    Write-Host "ERROR: Cannot find USB (serial $DiskSerial). Please re-plug and restart." -ForegroundColor Red
     Read-Host "Press Enter to exit"
     exit
 }
 $CurrentDiskNumber = $diskObj.Number
-Write-Host "Disk re-identified as number $CurrentDiskNumber" -ForegroundColor Green
+Write-Host "Disk identified as number $CurrentDiskNumber" -ForegroundColor Green
 
-# 构建 diskpart 脚本，加入 offline/online 重置
+# Build diskpart script (change label to E-PEBoot)
 $diskPartScript = @"
 select disk $CurrentDiskNumber
 offline disk
@@ -277,7 +272,7 @@ convert mbr
 
 create partition primary size=1024
 select partition 1
-format quick fs=fat32 label="WINPE"
+format quick fs=fat32 label="E-PEBoot"
 assign letter=$($letter1[0])
 
 create partition primary
@@ -307,7 +302,7 @@ if (-not (Test-Path "$letter1\")) {
     Start-Sleep 1
 }
 if (-not (Test-Path "$letter1\")) {
-    Write-Host "Error: Cannot access WINPE partition." -ForegroundColor Red
+    Write-Host "Error: Cannot access E-PEBoot partition." -ForegroundColor Red
     Read-Host "Press Enter"
     exit
 }
@@ -386,8 +381,8 @@ Write-Host "====================================================================
 Write-Host "SUCCESS! PE USB created." -ForegroundColor Green
 Write-Host "===============================================================================" -ForegroundColor Green
 Write-Host ""
-Write-Host "WINPE: $letter1 (FAT32)"
-Write-Host "E-Data: $letter2 (NTFS)  -- Drivers & ISO folder"
+Write-Host "E-PEBoot: $letter1 (FAT32)"
+Write-Host "E-Data:   $letter2 (NTFS)  -- Drivers & ISO folder"
 Write-Host ""
 Write-Host "You can now boot from this USB." -ForegroundColor White
 Remove-Item -Path $extractFolder -Recurse -Force -ErrorAction SilentlyContinue
