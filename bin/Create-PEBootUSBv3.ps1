@@ -1,13 +1,21 @@
-﻿<#
+<#
 .SYNOPSIS
     RS Group PE Deployment Tool – Create Bootable USB (USB only)
 .DESCRIPTION
     Downloads PE ZIP from Gitee, merges boot.wim, creates driver folders,
-    and makes a dual‑partition bootable USB drive.
+    and copies an ESD file from an internal SMB share to the E-Data partition.
 .NOTES
-    Version 3.0 – English UI, stable diskpart, no extra pause.
+    Version 3.1 – Added SMB ESD copy with space check.
     Requires administrator privileges.
 #>
+
+# ============================================================
+# 用户配置区域（请根据实际情况修改）
+# ============================================================
+$Script:ESD_Source = "\\127.0.0.1\test\Win11_25h2_26200.9168_CN_JP_TW_EN_TH.esd"
+# 若共享需要用户名密码，可取消注释下面两行并填写
+# $Script:ESD_User = "domain\username"
+# $Script:ESD_Pass = "password"
 
 # ============================================================
 # 基础设置
@@ -32,7 +40,7 @@ function Show-Header {
     Clear-Host
     Write-Host ""
     Write-Host "===============================================================================" -ForegroundColor Cyan
-    Write-Host "RS Group PE Creator V3.0 (USB Only)"
+    Write-Host "RS Group PE Creator V3.1 (USB Only)"
     Write-Host "===============================================================================" -ForegroundColor Cyan
     Write-Host ""
 }
@@ -146,6 +154,57 @@ function Copy-PEToUSB {
         } else {
             Copy-Item -Path $_.FullName -Destination $dest -Force -ErrorAction SilentlyContinue
         }
+    }
+}
+
+function Copy-ESDFromSMB {
+    param(
+        [string]$SourcePath,
+        [string]$DestDrive,
+        [int]$MinFreeGB = 8
+    )
+    Write-Host "Checking for ESD file on SMB share..." -ForegroundColor Cyan
+    if (-not (Test-Path $SourcePath)) {
+        Write-Host "ESD source not found: $SourcePath" -ForegroundColor Yellow
+        Write-Host "Skipping ESD copy." -ForegroundColor Yellow
+        return $true
+    }
+    # Get file size
+    $fileInfo = Get-Item $SourcePath -ErrorAction SilentlyContinue
+    if (-not $fileInfo) {
+        Write-Host "Cannot access ESD file details." -ForegroundColor Red
+        return $false
+    }
+    $fileSizeGB = [math]::Round($fileInfo.Length / 1GB, 2)
+    Write-Host "ESD file size: $fileSizeGB GB" -ForegroundColor Gray
+
+    # Check free space on E-Data partition
+    $drive = Get-PSDrive -Name $DestDrive[0] -ErrorAction SilentlyContinue
+    if (-not $drive) {
+        Write-Host "E-Data drive ($DestDrive) not found." -ForegroundColor Red
+        return $false
+    }
+    $freeGB = [math]::Round($drive.Free / 1GB, 2)
+    Write-Host "E-Data free space: $freeGB GB" -ForegroundColor Gray
+
+    if ($freeGB -lt $MinFreeGB) {
+        Write-Host "ERROR: Insufficient free space on E-Data partition." -ForegroundColor Red
+        Write-Host "Required: at least $MinFreeGB GB, available: $freeGB GB" -ForegroundColor Red
+        return $false
+    }
+
+    # Create ISO folder
+    $isoFolder = Join-Path $DestDrive "ISO"
+    New-Item -ItemType Directory -Path $isoFolder -Force | Out-Null
+    $destFile = Join-Path $isoFolder (Split-Path $SourcePath -Leaf)
+    Write-Host "Copying ESD to $destFile ..." -ForegroundColor Cyan
+    try {
+        Copy-Item -Path $SourcePath -Destination $destFile -Force -ErrorAction Stop
+        Write-Host "ESD file copied successfully." -ForegroundColor Green
+        return $true
+    } catch {
+        Write-Host "Copy failed: $_" -ForegroundColor Red
+        return $false
     }
 }
 
@@ -309,7 +368,7 @@ convert mbr
 
 create partition primary size=1024
 select partition 1
-format quick fs=fat32 label="E-PEBoot"
+format quick fs=fat32 label="WINPE"
 assign letter=$($letter1[0])
 
 create partition primary
@@ -357,6 +416,19 @@ $drvPath = Create-DriverDirs -BasePath $letter2
 Write-Host "File copy completed." -ForegroundColor Green
 
 # ============================================================
+# Copy ESD from SMB (if configured)
+# ============================================================
+if ($Script:ESD_Source) {
+    Write-Host ""
+    $copyOk = Copy-ESDFromSMB -SourcePath $Script:ESD_Source -DestDrive $letter2 -MinFreeGB 8
+    if (-not $copyOk) {
+        Write-Host "ESD copy failed. Please ensure E-Data partition has at least 8 GB free space." -ForegroundColor Red
+        Read-Host "Press Enter to exit"
+        exit
+    }
+}
+
+# ============================================================
 # Finish
 # ============================================================
 Show-Header
@@ -365,7 +437,7 @@ Write-Host "PE Bootable USB created successfully!" -ForegroundColor Green
 Write-Host "===============================================================================" -ForegroundColor Green
 Write-Host ""
 Write-Host "WINPE partition: $letter1 (FAT32)"
-Write-Host "E-Data partition: $letter2 (NTFS)  -- Driver directories are here"
+Write-Host "E-Data partition: $letter2 (NTFS)  -- Driver directories and ISO folder are here"
 Write-Host ""
 Write-Host "You can now boot your device from this USB." -ForegroundColor White
 
