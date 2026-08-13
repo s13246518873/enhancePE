@@ -2,7 +2,7 @@
 .SYNOPSIS
     RS Group PE Deployment Tool – Create Bootable USB (USB only)
 .DESCRIPTION
-    V3.7 – Fixed diskpart offline/online unsupported, fixed rescan syntax, fixed selection, label E-PEBoot.
+    V3.8 – Fixed USB selection validation, stable disk detection.
 .NOTES
     Requires administrator privileges.
 #>
@@ -27,7 +27,7 @@ function Show-Header {
     Clear-Host
     Write-Host ""
     Write-Host "===============================================================================" -ForegroundColor Cyan
-    Write-Host "RS Group PE Creator V3.7 (USB Only)"
+    Write-Host "RS Group PE Creator V3.8 (USB Only)"
     Write-Host "===============================================================================" -ForegroundColor Cyan
     Write-Host ""
 }
@@ -185,8 +185,8 @@ Read-Host "Press Enter to continue"
 # 1. Select USB
 Show-Header
 Write-Host "Available USB disks" -ForegroundColor Cyan
-$usbDisks = Get-UsbDisks
-if (-not $usbDisks -or $usbDisks.Count -eq 0) {
+$usbDisks = @(Get-UsbDisks)   # 强制转为数组
+if ($usbDisks.Count -eq 0) {
     Write-Host "No USB disk found (>=1GB)." -ForegroundColor Red
     Read-Host "Press Enter"
     exit
@@ -198,20 +198,21 @@ foreach ($d in $usbDisks) {
     Write-Host "$i. Disk $($d.Number) - $($d.FriendlyName) ($sizeGB GB)"
     $i++
 }
+Write-Host ""
 $choice = Read-Host "Select number (1-$diskCount)"
-# 验证输入
-if (-not ($choice -match '^\d+$')) {
-    Write-Host "Invalid input (must be a number)." -ForegroundColor Red
-    Read-Host "Press Enter"
+
+# 输入验证
+$valid = $false
+$choiceNum = -1
+if (-not [string]::IsNullOrWhiteSpace($choice)) {
+    $valid = [int]::TryParse($choice, [ref]$choiceNum)
+}
+if (-not $valid -or $choiceNum -lt 1 -or $choiceNum -gt $diskCount) {
+    Write-Host "Invalid selection. Please enter a number between 1 and $diskCount." -ForegroundColor Red
+    Read-Host "Press Enter to exit"
     exit
 }
-$choiceNum = [int]$choice - 1
-if ($choiceNum -lt 0 -or $choiceNum -ge $diskCount) {
-    Write-Host "Invalid selection." -ForegroundColor Red
-    Read-Host "Press Enter"
-    exit
-}
-$SelectedDisk = $usbDisks[$choiceNum]
+$SelectedDisk = $usbDisks[$choiceNum - 1]
 $DiskSerial = $SelectedDisk.SerialNumber
 if (-not $DiskSerial) { $DiskSerial = $SelectedDisk.UniqueId }
 if (-not $DiskSerial) {
