@@ -1,80 +1,149 @@
-RS Group Enhanced PE Bootable USB Creator
-一键创建 RS Group 增强版 Windows PE 启动 U 盘，自动化完成下载、分区、文件复制和驱动目录创建。
 
-https://img.shields.io/badge/version-v3.8-brightgreen https://img.shields.io/badge/platform-Windows-blue https://img.shields.io/badge/license-Internal-red
 
-📌 功能特点
-全自动流程：双击批处理文件即可完成所有操作，无需手动输入 PowerShell 命令。
+# Enhanced PE for RS
 
-双分区结构：
+本项目提供一键创建 RS Group 增强版 Windows PE 启动 U 盘的完整解决方案。通过自动化脚本，用户可以轻松完成下载、分区、文件复制和驱动目录创建等操作。
 
-E-PEBoot（FAT32，~1 GB） – 存放 PE 启动文件，支持 UEFI 引导。
+## 📋 项目概述
 
-E-Data（NTFS，剩余空间） – 存放驱动目录和 ISO 镜像文件夹。
+Enhanced PE for RS 是一个自动化工具，用于将 Windows PE（预安装环境）部署到 U 盘。该工具支持双分区结构，包括启动分区和数据分区，并提供智能下载和进度显示功能。
 
-智能下载：从 Gitee 自动下载 PE 压缩包，并支持断点重试。
+**主要功能：**
+- 全自动 U 盘制作流程
+- 双分区设计（E-PEBoot 和 E-Data）
+- 智能下载与断点重试
+- 实时进度显示
+- 可选 ESD 镜像复制
+- 稳定的磁盘序列号追踪
 
-进度可视化：所有大型文件复制（下载、PE 复制、ESD 复制）均显示实时进度。
+## 🏗️ 软件架构
 
-稳定识别：使用磁盘序列号追踪，避免因盘符变化导致的错误。
+```
+仓库根目录/
+├── Boot/                    # BIOS 启动相关文件
+│   ├── BCD                  # 启动配置数据
+│   ├── Fonts/               # 启动字体文件
+│   └── Resources/           # 启动资源文件
+├── EBoot/                   # 增强启动脚本
+│   ├── Driver.ps1           # 驱动配置脚本
+│   ├── Launch.cmd           # 启动命令脚本
+│   └── Main.ps1             # 主程序脚本
+├── EFI/                     # UEFI 启动相关文件
+│   ├── Boot/                # EFI 启动文件
+│   └── Microsoft/Boot/      # Microsoft 启动配置
+├── Sources/                 # PE 系统文件（分卷压缩）
+│   └── boot.7z.001~064      # 分卷压缩包
+├── bin/                     # 工具脚本
+│   ├── 7z.exe               # 7-Zip 压缩工具
+│   ├── 7z.dll               # 7-Zip 动态库
+│   ├── aria2c.exe           # 下载加速工具
+│   ├── oscdimg.exe          # ISO 镜像制作工具
+│   └── Create-PEBootUSBv3.ps1  # 主 PowerShell 脚本
+├── bootmgr                  # BIOS 启动管理器
+├── bootmgr.efi              # UEFI 启动管理器
+└── create-usb.cmd           # 创建 U 盘命令脚本
+```
 
-可选 ESD 复制：支持从内网 SMB 共享自动复制系统镜像（.esd）到 E-Data 分区的 ISO 目录，并自动检查空间。
+## 🚀 快速开始
 
-🚀 快速开始
-系统要求
-Windows 10 / 11（64 位）
+### 系统要求
 
-管理员权限
+- Windows 10 / 11（64 位）
+- 管理员权限
+- 网络连接（首次下载 PE 包）
+- USB 闪存盘（容量 ≥ 8 GB，推荐 16 GB 以上）
 
-网络连接（首次下载 PE 包）
+### 安装步骤
 
-USB 闪存盘（容量 ≥ 8 GB，推荐 16 GB 以上）
+1. **获取脚本文件**
+   
+   从本仓库的 bin 目录下载 `Create-PE-USB.bat` 批处理文件。
 
-步骤
-从本仓库的 bin 目录下载 Create-PE-USB.bat。
+2. **本地存放**
+   
+   将 `.bat` 文件放在本地任意目录（如桌面）。
 
-将 .bat 文件放在本地任意目录（如桌面）。
+3. **以管理员身份运行**
+   
+   右键点击批处理文件，选择「以管理员身份运行」。
 
-右键点击 → 以管理员身份运行。
+4. **确认操作**
+   
+   按屏幕提示选择目标 USB 磁盘，输入 `CONFIRM` 确认清除数据。
 
-按屏幕提示选择目标 USB 磁盘，输入 CONFIRM 确认清除数据。
+5. **等待完成**
+   
+   脚本将自动完成所有操作（约 5~15 分钟，取决于网络和 USB 速度）。
 
-等待脚本自动完成所有操作（约 5~15 分钟，取决于网络和 USB 速度）。
+6. **完成部署**
+   
+   完成后，U 盘即可用于启动设备。
 
-完成后，U 盘即可用于启动设备。
+## ⚙️ 配置内网 ESD 复制（可选）
 
-⚙️ 配置内网 ESD 复制（可选）
-如果希望自动从公司内网共享复制系统镜像（.esd），请编辑 Create-PEBootUSBv3.8.ps1 脚本，修改以下变量：
+如需自动从公司内网共享复制系统镜像（.esd），请编辑 `bin/Create-PEBootUSBv3.ps1` 脚本：
 
-powershell
+```powershell
 $Script:ESD_Source = "\\服务器IP\共享文件夹\文件名.esd"
+```
+
 脚本会自动检查 E-Data 分区是否有 ≥8 GB 空闲空间，并使用 robocopy 显示复制进度。
 
-📂 文件结构
-text
-仓库根目录/
-├── bin/
-│   ├── Create-PE-USB.bat          # 用户启动入口（双击运行）
-│   └── Create-PEBootUSBv3.8.ps1   # 主 PowerShell 脚本
-├── README.md                       # 本文件
-└── LICENSE                         # 许可证（内部使用）
-📜 版本历史
-版本	主要更新
-v3.8	修复 USB 选择输入验证错误；分区标签改为 E-PEBoot；移除 offline/online 命令；使用 rescan + 序列号追踪。
-v3.7	修复 diskpart 语法错误，改进错误提示。
-v3.6	加入磁盘序列号追踪，提高稳定性。
-v3.5	全面添加进度显示（下载、PE复制、ESD复制）。
-v3.0	英文界面，稳定分区逻辑。
-⚠️ 注意事项
-数据丢失风险：制作 U 盘会清除所有现有分区，请务必提前备份重要数据。
+## 📂 文件结构说明
 
-管理员权限：分区操作需要管理员权限，请务必以管理员身份运行。
+### 启动文件目录
 
-网络需求：首次运行需从 Gitee 下载约 100~200 MB 的 PE 压缩包，请确保网络畅通。
+| 目录/文件 | 描述 |
+|-----------|------|
+| `Boot/` | BIOS 模式启动文件（BCD、字体、bootmgr） |
+| `EFI/` | UEFI 模式启动文件（bootx64.efi、BCD） |
+| `bootmgr` | BIOS 启动管理器主文件 |
+| `bootmgr.efi` | UEFI 启动管理器主文件 |
 
-防病毒软件：部分防病毒软件可能误报 curl.exe 或 7z.exe，请添加信任或暂时禁用。
+### PE 系统文件
 
-📧 支持
+| 目录/文件 | 描述 |
+|-----------|------|
+| `Sources/boot.7z.*` | Windows PE 系统文件（分卷压缩，共 64 部分） |
+| `EBoot/` | 增强功能脚本（驱动配置、启动菜单） |
+
+### 工具程序
+
+| 文件 | 描述 |
+|------|------|
+| `bin/7z.exe` | 7-Zip 压缩/解压工具 |
+| `bin/7z.dll` | 7-Zip 支持库 |
+| `bin/aria2c.exe` | 多线程下载工具 |
+| `bin/oscdimg.exe` | ISO 镜像创建工具 |
+
+## 📜 版本历史
+
+| 版本 | 主要更新 |
+|------|----------|
+| v3.8 | 修复 USB 选择输入验证错误；分区标签改为 E-PEBoot；使用磁盘序列号追踪 |
+| v3.7 | 修复 diskpart 语法错误，改进错误提示 |
+| v3.6 | 加入磁盘序列号追踪，提高稳定性 |
+| v3.5 | 全面添加进度显示（下载、PE 复制、ESD 复制） |
+| v3.0 | 英文界面，稳定分区逻辑 |
+
+## ⚠️ 注意事项
+
+1. **数据安全**
+   - 制作 U 盘会清除所有现有分区，请务必提前备份重要数据
+
+2. **权限要求**
+   - 分区操作需要管理员权限，请务必以管理员身份运行
+
+3. **网络需求**
+   - 首次运行需下载约 100~200 MB 的 PE 压缩包，请确保网络畅通
+
+4. **防病毒软件**
+   - 部分防病毒软件可能误报 7z.exe 或 aria2c.exe，请添加信任或暂时禁用
+
+## 📧 技术支持
+
 如有问题或建议，请联系 RS Group IT 支持团队。
+
+---
 
 Happy Deploying！ 🚀
