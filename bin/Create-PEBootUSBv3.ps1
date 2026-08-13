@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-    RS Group PE Deployment Tool – Create Bootable USB (USB only)
+    RS Group PE Deployment Tool – Create Bootable USB
 .DESCRIPTION
     Partition first, download with progress, copy with robocopy.
-    V3.6 – Fixed rescan syntax, renamed WINPE to E-PEBoot.
+    V3.6 – Fixed disk count, partition label "E-PEBoot", rescan syntax.
 .NOTES
-    Version 3.6
+    Version 3.6 – Stable.
 #>
 
 # 用户配置
@@ -192,7 +192,7 @@ if (-not $usbDisks) {
     Read-Host "Press Enter"
     exit
 }
-$diskCount = $usbDisks.Count
+$diskCount = @($usbDisks).Count   # 修正：使用 @() 确保 Count 可用
 $i=1
 foreach ($d in $usbDisks) {
     $sizeGB = [math]::Round($d.Size/1GB,2)
@@ -229,7 +229,7 @@ Write-Host "Type CONFIRM to proceed"
 $confirm = Read-Host ">"
 if ($confirm -ne "CONFIRM") { Write-Host "Cancelled." -ForegroundColor Yellow; exit }
 
-# 3. Drive letters
+# 3. Get drive letters
 try {
     $letters = Get-FreeDriveLetters
     $letter1 = $letters[0]
@@ -240,11 +240,11 @@ try {
     exit
 }
 
-# 4. Partitioning with rescan and dynamic disk
+# 4. Partitioning with dynamic disk number
 Show-Header
 Write-Host "Partitioning USB drive..." -ForegroundColor Cyan
 
-# Rescan disks
+# rescan
 Write-Host "Refreshing disk list..." -ForegroundColor Gray
 $rescanScript = "rescan`nexit"
 $rescanFile = "$env:TEMP\rescan.txt"
@@ -252,17 +252,18 @@ $rescanScript | Out-File -FilePath $rescanFile -Encoding ASCII
 & diskpart /s $rescanFile
 Remove-Item $rescanFile -Force -ErrorAction SilentlyContinue
 
-# Re-identify by serial
+# Find disk by serial
 $diskObj = Get-Disk | Where-Object { $_.SerialNumber -eq $DiskSerial -or $_.UniqueId -eq $DiskSerial } | Select-Object -First 1
 if (-not $diskObj) {
-    Write-Host "ERROR: Cannot find USB (serial $DiskSerial). Please re-plug and restart." -ForegroundColor Red
+    Write-Host "ERROR: Cannot find the selected USB disk (serial $DiskSerial)." -ForegroundColor Red
+    Write-Host "Please re-plug the USB and restart the script." -ForegroundColor Yellow
     Read-Host "Press Enter to exit"
     exit
 }
 $CurrentDiskNumber = $diskObj.Number
-Write-Host "Disk identified as number $CurrentDiskNumber" -ForegroundColor Green
+Write-Host "Disk re-identified as number $CurrentDiskNumber" -ForegroundColor Green
 
-# Build diskpart script (change label to E-PEBoot)
+# diskpart script with offline/online and label "E-PEBoot"
 $diskPartScript = @"
 select disk $CurrentDiskNumber
 offline disk
@@ -382,7 +383,7 @@ Write-Host "SUCCESS! PE USB created." -ForegroundColor Green
 Write-Host "===============================================================================" -ForegroundColor Green
 Write-Host ""
 Write-Host "E-PEBoot: $letter1 (FAT32)"
-Write-Host "E-Data:   $letter2 (NTFS)  -- Drivers & ISO folder"
+Write-Host "E-Data: $letter2 (NTFS)  -- Drivers & ISO folder"
 Write-Host ""
 Write-Host "You can now boot from this USB." -ForegroundColor White
 Remove-Item -Path $extractFolder -Recurse -Force -ErrorAction SilentlyContinue
