@@ -368,7 +368,7 @@ convert mbr
 
 create partition primary size=1024
 select partition 1
-format quick fs=fat32 label="WINPE"
+format quick fs=fat32 label="E-PEBoot"
 assign letter=$($letter1[0])
 
 create partition primary
