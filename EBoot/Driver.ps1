@@ -249,129 +249,77 @@ function Get-CurrentDeviceModel {
 #
 # ============================================================
 
-function Get-DriverPackageMapping {
-    param (
+# Driver Database Path
+
+function Get-DriverDatabasePath
+{
+    $ScriptFolder = Split-Path `
+        -Parent `
+        $script:DriverScriptPath
+
+    return Join-Path `
+        $ScriptFolder `
+        "DriverMap.csv"
+}
+# Read Driver database 
+function Get-DriverDatabase
+{
+    $DatabaseFile = Get-DriverDatabasePath
+
+    if(-not (Test-Path -LiteralPath $DatabaseFile))
+    {
+        throw "Driver mapping database not found: $DatabaseFile"
+    }
+
+    return Import-Csv `
+        -LiteralPath $DatabaseFile
+}
+
+# Matching the Driver
+
+function Get-DriverPackageMapping
+{
+    param(
         [string]$DeviceModel
     )
 
     $NormalizedModel = Normalize-ModelName $DeviceModel
 
-    # Dell Pro 13 Plus PB13250
-    if (
-        $NormalizedModel -eq "DELLPRO13PLUSB13250" -or
-        $NormalizedModel -eq "DELLPRO13PLUSPB13250" -or
-        $NormalizedModel -eq "PRO13PLUSPB13250" -or
-        $NormalizedModel -eq "PB13250"
-    ) {
+    $Mappings = Get-DriverDatabase
+
+    $Match = $Mappings |
+        Where-Object {
+            $_.Model.Trim().ToUpper() -eq $NormalizedModel
+        } |
+        Select-Object -First 1
+
+    if($Match)
+    {
         return @{
-            Folder = "Dell_Pro_13_Plus_PB13250"
-            MatchType = "EXACT"
-            DisplayName = "Dell Pro 13 Plus PB13250"
+            Folder      = $Match.Folder
+            MatchType   = $Match.MatchType
+            DisplayName = $Match.DisplayName
         }
     }
 
-    # Dell Pro 14 Plus PB14250
-    if (
-        $NormalizedModel -eq "DELLPRO14PLUSPB14250" -or
-        $NormalizedModel -eq "PRO14PLUSPB14250" -or
-        $NormalizedModel -eq "PB14250"
-    ) {
-        return @{
-            Folder = "Dell_Pro_14_Plus_PB14250"
-            MatchType = "EXACT"
-            DisplayName = "Dell Pro 14 Plus PB14250"
-        }
-    }
-
-    # Dell Prototype / Pro Tower QBM1250
-    if (
-        $NormalizedModel -eq "DELLPROTOTYPEQBM1250" -or
-        $NormalizedModel -eq "DELLPROTOWERQBM1250" -or
-        $NormalizedModel -eq "PROTOWERQBM1250" -or
-        $NormalizedModel -eq "QBM1250"
-    ) {
-        return @{
-            Folder = "Dell_Prototype_QBM1250"
-            MatchType = "ALIAS"
-            DisplayName = "Dell QBM1250"
-        }
-    }
-
-    # Latitude 7320 Detachable must be checked before Latitude 7320.
-    if (
-        $NormalizedModel -eq "LATITUDE7320DETACHABLE" -or
-        $NormalizedModel -eq "DELLLATITUDE7320DETACHABLE"
-    ) {
-        return @{
-            Folder = "Latitude_7320_Detachable"
-            MatchType = "EXACT"
-            DisplayName = "Dell Latitude 7320 Detachable"
-        }
-    }
-
-    # Latitude 7320
-    if (
-        $NormalizedModel -eq "LATITUDE7320" -or
-        $NormalizedModel -eq "DELLLATITUDE7320"
-    ) {
-        return @{
-            Folder = "Latitude_7320"
-            MatchType = "EXACT"
-            DisplayName = "Dell Latitude 7320"
-        }
-    }
-
-    # Latitude 7340
-    if (
-        $NormalizedModel -eq "LATITUDE7340" -or
-        $NormalizedModel -eq "DELLLATITUDE7340"
-    ) {
-        return @{
-            Folder = "Latitude_7340"
-            MatchType = "EXACT"
-            DisplayName = "Dell Latitude 7340"
-        }
-    }
-
-    # Latitude 7350
-    if (
-        $NormalizedModel -eq "LATITUDE7350" -or
-        $NormalizedModel -eq "DELLLATITUDE7350"
-    ) {
-        return @{
-            Folder = "Latitude_7350"
-            MatchType = "EXACT"
-            DisplayName = "Dell Latitude 7350"
-        }
-    }
-
-    # Latitude 7450
-    if (
-        $NormalizedModel -eq "LATITUDE7450" -or
-        $NormalizedModel -eq "DELLLATITUDE7450"
-    ) {
-        return @{
-            Folder = "Latitude_7450"
-            MatchType = "EXACT"
-            DisplayName = "Dell Latitude 7450"
-        }
-    }
-
-    # Latitude 7x30 family fallback.
-    # Used only when no exact model package matched.
-    if (
+    #
+    # Latitude 7x30 Family Fallback
+    #
+    if(
         $NormalizedModel -match "^DELLLATITUDE7[0-9]30$" -or
         $NormalizedModel -match "^LATITUDE7[0-9]30$"
-    ) {
+    )
+    {
         return @{
-            Folder = "Latitude_7x30"
-            MatchType = "FAMILY"
+            Folder      = "Latitude_7x30"
+            MatchType   = "FAMILY"
             DisplayName = "Dell Latitude 7x30 Family"
         }
     }
 
     return $null
 }
+
 
 # ============================================================
 # Get Driver Package Statistics
