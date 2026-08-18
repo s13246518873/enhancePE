@@ -2,7 +2,7 @@
 .SYNOPSIS
     RS Group PE Deployment Tool – Create Bootable USB (USB only)
 .DESCRIPTION
-    V4.7 – Final stable version with Dev Mode, robust error handling and verified syntax.
+    V6.0 – All menus are high-light arrow-key menus; aria2c uses default output.
 .NOTES
     Requires administrator privileges.
 #>
@@ -16,25 +16,24 @@ $Script:ZipUrl = "https://gitee.com/martinshen1990/enhanced-pe-for-rs/repository
 # ============================================================
 # 开发模式开关（$true = 测试环境，$false = 生产环境）
 # ============================================================
-$DevMode = $true   # 改为 $true 启用测试模式
+$DevMode = $true   # 请按需修改
 
-# 测试环境配置（仅在 $DevMode = $true 时生效）
+# 测试环境配置
 $DevConfig = @{
-    ESD = "\\127.0.0.1\ebootproject\dev\Win11_25h2_26200.9168_CN_JP_TW_EN_TH.esd"
-    Zip = "\\127.0.0.1\ebootproject\dev\enhanced-pe-for-rs-master.zip"
+    ESD = "http://192.168.1.110/chfs/shared/DEV/Win11_25h2_26200.9168_CN_JP_TW_EN_TH.esd"
+    Zip = "http://192.168.1.110/chfs/shared/DEV/enhanced-pe-for-rs-master.zip"
     DriverMap = @{
-        "Latitude_7320"              = "\\127.0.0.1\ebootproject\dev\Latitude-7320-Detachable-TCNRY_Win11_1.0_A10.exe"
-        "Latitude_7320_Detachable"   = "\\127.0.0.1\ebootproject\dev\Latitude-7320-Detachable-TCNRY_Win11_1.0_A10.exe"
-        "Dell_Prototype_QBM1250"     = "\\127.0.0.1\ebootproject\dev\win11_dellprolaptopse17pb13250arl_a15.zip"
-        "Dell_Pro_13_Plus_PB13250"   = "\\127.0.0.1\ebootproject\dev\win11_dellprolaptopse17pb13250arl_a15.zip"
-        "Dell_Pro_14_Plus_PB14250"   = "\\127.0.0.1\ebootproject\dev\win11_dellprolaptopse17pb13250arl_a15.zip"
-        "Latitude_7340"              = "\\127.0.0.1\ebootproject\dev\win11_dellprolaptopse17pb13250arl_a15.zip"
-        "Latitude_7350"              = "\\127.0.0.1\ebootproject\dev\win11_dellprolaptopse17pb13250arl_a15.zip"
-        "Latitude_7450"              = "\\127.0.0.1\ebootproject\dev\win11_dellprolaptopse17pb13250arl_a15.zip"
+        "Latitude_7320"              = "http://192.168.1.110/chfs/shared/DEV/Latitude-7320-Detachable-TCNRY_Win11_1.0_A10.exe"
+        "Latitude_7320_Detachable"   = "http://192.168.1.110/chfs/shared/DEV/Latitude-7320-Detachable-TCNRY_Win11_1.0_A10.exe"
+        "Dell_Prototype_QBM1250"     = "http://192.168.1.110/chfs/shared/DEV/win11_dellprolaptopse17pb13250arl_a15.zip"
+        "Dell_Pro_13_Plus_PB13250"   = "http://192.168.1.110/chfs/shared/DEV/win11_dellprolaptopse17pb13250arl_a15.zip"
+        "Dell_Pro_14_Plus_PB14250"   = "http://192.168.1.110/chfs/shared/DEV/win11_dellprolaptopse17pb13250arl_a15.zip"
+        "Latitude_7340"              = "http://192.168.1.110/chfs/shared/DEV/win11_dellprolaptopse17pb13250arl_a15.zip"
+        "Latitude_7350"              = "http://192.168.1.110/chfs/shared/DEV/win11_dellprolaptopse17pb13250arl_a15.zip"
+        "Latitude_7450"              = "http://192.168.1.110/chfs/shared/DEV/win11_dellprolaptopse17pb13250arl_a15.zip"
     }
 }
 
-# 若启用开发模式，覆盖生产配置
 if ($DevMode) {
     $Script:ESD_Source = $DevConfig.ESD
     $Script:ZipUrl = $DevConfig.Zip
@@ -51,7 +50,7 @@ function Show-Header {
     Clear-Host
     Write-Host ""
     Write-Host "===============================================================================" -ForegroundColor Cyan
-    Write-Host "RS Group PE Creator V4.7 (USB Only)"
+    Write-Host "RS Group PE Creator V6.0 (USB Only)"
     if ($DevMode) { Write-Host "*** 开发模式 (Dev Mode) 已启用 ***" -ForegroundColor Yellow }
     Write-Host "===============================================================================" -ForegroundColor Cyan
     Write-Host ""
@@ -93,7 +92,7 @@ function Invoke-DiskPart {
     }
 }
 
-# ----- 下载 PE 包（支持 HTTP/HTTPS/UNC/本地路径） -----
+# ----- 下载 PE 包（仍用 curl） -----
 function Download-PE {
     param([string]$Source, [string]$OutFile, [int]$MinSizeMB)
     Write-Host "Preparing PE package from $Source ..." -ForegroundColor Yellow
@@ -144,31 +143,66 @@ function Merge-BootWim {
     return $true
 }
 
+# ----- 复制 PE 到 USB（带进度刷新） -----
 function Copy-PEToUSB {
     param([string]$SourceRoot, [string]$DestDrive)
-    Write-Host "Copying PE files using Robocopy..." -ForegroundColor Cyan
+    Write-Host "Copying PE files using Robocopy... (进度每1秒刷新)" -ForegroundColor Cyan
     $src = $SourceRoot.TrimEnd('\') + '\'
     $dst = $DestDrive.TrimEnd('\') + '\'
-    & robocopy $src $dst /E /COPY:DAT /XD Drivers /R:0 /W:0 /NDL
-    if ($LASTEXITCODE -ge 8) {
-        Write-Host "Robocopy failed, exit code $LASTEXITCODE" -ForegroundColor Red
+    $proc = Start-Process -FilePath "robocopy" -ArgumentList @($src, $dst, "/E", "/COPY:DAT", "/XD", "Drivers", "/R:0", "/W:0", "/NDL", "/NFL", "/NP") -PassThru -NoNewWindow
+    while (-not $proc.HasExited) {
+        Write-Host "." -NoNewline
+        Start-Sleep -Seconds 1
+    }
+    Write-Host ""
+    $exitCode = $proc.ExitCode
+    if ($exitCode -ge 8) {
+        Write-Host "Robocopy failed, exit code $exitCode" -ForegroundColor Red
         return $false
     }
     Write-Host "PE files copied." -ForegroundColor Green
     return $true
 }
 
-function Get-YesNo {
-    param([string]$Prompt)
-    do {
-        $resp = Read-Host "$Prompt (Y/N)"
-        if ($resp -match '^[Yy]') { return $true }
-        if ($resp -match '^[Nn]') { return $false }
-        Write-Host "Please enter Y or N." -ForegroundColor Yellow
-    } while ($true)
+# ----- 高亮菜单函数 -----
+function Show-Menu {
+    param(
+        [string[]]$Options,
+        [string]$Title = "请选择（方向键 ↑↓ 移动，Enter 确认，Esc 取消）",
+        [int]$DefaultIndex = 0
+    )
+    $selected = $DefaultIndex
+    $key = $null
+    while ($true) {
+        Clear-Host
+        Write-Host $Title -ForegroundColor Cyan
+        Write-Host ("─" * $Title.Length) -ForegroundColor DarkGray
+        for ($i = 0; $i -lt $Options.Count; $i++) {
+            if ($i -eq $selected) {
+                Write-Host "▶ $($Options[$i])" -ForegroundColor White -BackgroundColor DarkBlue
+            } else {
+                Write-Host "  $($Options[$i])"
+            }
+        }
+        $key = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
+        switch ($key.VirtualKeyCode) {
+            38 { $selected--; if ($selected -lt 0) { $selected = $Options.Count - 1 } }
+            40 { $selected++; if ($selected -ge $Options.Count) { $selected = 0 } }
+            13 { return $selected }
+            27 { return -1 }
+        }
+    }
 }
 
-# ----- 加载 DriverMap.json （优先从源或E-PEBoot，否则扫描所有盘符） -----
+# ----- 简化 Y/N 菜单（使用高亮菜单） -----
+function Get-YesNo {
+    param([string]$Prompt)
+    $options = @("Yes", "No")
+    $result = Show-Menu -Options $options -Title "$Prompt (Yes/No)" -DefaultIndex 0
+    return ($result -eq 0)  # 0 = Yes, 1 = No, -1 = Cancel -> 当作 No
+}
+
+# ----- 加载 DriverMap.json -----
 function Get-DriverMap {
     param(
         [string]$SourceRoot,
@@ -201,7 +235,7 @@ function Get-DriverMap {
     return $null
 }
 
-# ----- 确保 aria2c 存在（下载到 E-PEBoot\bin） -----
+# ----- 确保 aria2c 存在 -----
 function Ensure-Aria2 {
     param([string]$PeBootDrive, [string]$SevenZipExe)
     $aria2Path = Join-Path $PeBootDrive "bin\aria2c.exe"
@@ -245,35 +279,36 @@ function Ensure-Aria2 {
     }
 }
 
-# ----- 使用 aria2c 下载驱动（带详细错误输出） -----
-function Download-DriverWithAria2 {
+# ----- 使用 aria2c 下载（默认输出，不拦截） -----
+function Download-WithAria2 {
     param([string]$Url, [string]$OutputFile, [string]$Aria2Path)
     if (-not (Test-Path $Aria2Path)) {
         Write-Host "ERROR: aria2c not found at $Aria2Path" -ForegroundColor Red
         Read-Host "按 Enter 继续"
         return $false
     }
-    Write-Host "Downloading using aria2c (multi-thread, progress shown)..." -ForegroundColor Yellow
+    $outDir = [System.IO.Path]::GetDirectoryName($OutputFile)
+    $outFile = [System.IO.Path]::GetFileName($OutputFile)
+    if (-not (Test-Path $outDir)) {
+        New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+    }
+    Write-Host "Downloading using aria2c ..." -ForegroundColor Yellow
     $argList = @(
-        "--enable-color=false",
+        "-c",
         "--summary-interval=1",
-        "--console-log-level=error",
         "-x", "8",
         "-s", "8",
-        "-c",
-        "-o", "$OutputFile",
-        "$Url"
+        "--auto-file-renaming=false",
+        "--dir", $outDir,
+        "-o", $outFile,
+        $Url
     )
     Write-Host "Command: `"$Aria2Path`" $($argList -join ' ')" -ForegroundColor Gray
-    $process = Start-Process -FilePath $Aria2Path -ArgumentList $argList -Wait -NoNewWindow -PassThru
-    $exitCode = $process.ExitCode
-    Write-Host "aria2c exit code: $exitCode" -ForegroundColor Magenta
-    
+    # 直接运行，让 aria2c 输出自己的进度（不再拦截）
+    & $Aria2Path $argList
+    $exitCode = $LASTEXITCODE
     if ($exitCode -ne 0) {
-        Write-Host "aria2c download failed. Detailed error output:" -ForegroundColor Red
-        $errorOutput = & $Aria2Path $argList 2>&1
-        Write-Host $errorOutput -ForegroundColor Red
-        Read-Host "Press Enter to continue (or Ctrl+C to abort)"
+        Write-Host "aria2c exited with code $exitCode" -ForegroundColor Red
         return $false
     }
     if (Test-Path $OutputFile) {
@@ -313,7 +348,7 @@ function Extract-Driver {
     }
 }
 
-# ----- 根据 JSON 创建所有驱动文件夹 -----
+# ----- 创建驱动文件夹 -----
 function Create-DriverDirsFromMap {
     param([string]$BaseDrvRoot, [array]$DriverMap)
     if (-not $DriverMap) { return }
@@ -352,26 +387,18 @@ if ($usbDisks.Count -eq 0) {
     exit
 }
 $diskCount = $usbDisks.Count
-$i=1
-foreach ($d in $usbDisks) {
+$menuOptions = @()
+for ($i=0; $i -lt $diskCount; $i++) {
+    $d = $usbDisks[$i]
     $sizeGB = [math]::Round($d.Size/1GB,2)
-    Write-Host "$i. Disk $($d.Number) - $($d.FriendlyName) ($($sizeGB) GB)"
-    $i++
+    $menuOptions += "Disk $($d.Number) - $($d.FriendlyName) ($($sizeGB) GB)"
 }
-Write-Host ""
-$choice = Read-Host "Select number (1-$diskCount)"
-
-$valid = $false
-$choiceNum = -1
-if (-not [string]::IsNullOrWhiteSpace($choice)) {
-    $valid = [int]::TryParse($choice, [ref]$choiceNum)
-}
-if (-not $valid -or $choiceNum -lt 1 -or $choiceNum -gt $diskCount) {
-    Write-Host "Invalid selection. Please enter a number between 1 and $diskCount." -ForegroundColor Red
-    Read-Host "Press Enter to exit"
+$choice = Show-Menu -Options $menuOptions -Title "Select USB disk (方向键移动，回车确认)" -DefaultIndex 0
+if ($choice -eq -1) {
+    Write-Host "Cancelled." -ForegroundColor Yellow
     exit
 }
-$SelectedDisk = $usbDisks[$choiceNum - 1]
+$SelectedDisk = $usbDisks[$choice]
 $DiskSerial = $SelectedDisk.SerialNumber
 if (-not $DiskSerial) { $DiskSerial = $SelectedDisk.UniqueId }
 if (-not $DiskSerial) {
@@ -405,7 +432,7 @@ try {
     exit
 }
 
-# 4. Partitioning with rescan and serial tracking
+# 4. Partitioning
 Show-Header
 Write-Host "Partitioning USB drive..." -ForegroundColor Cyan
 
@@ -521,28 +548,40 @@ if (-not (Copy-PEToUSB -SourceRoot $SourceRoot -DestDrive $letter1)) {
 }
 
 # ============================================================
-# 确保 aria2c 存在（仅生产模式需要，开发模式使用 Copy-Item）
+# 加载 DriverMap.json
 # ============================================================
-if ($DevMode) {
-    Write-Host "开发模式：驱动将通过文件复制获取，跳过 aria2c 安装。" -ForegroundColor Cyan
-    $aria2Path = $null
-} else {
+$driverMap = Get-DriverMap -SourceRoot $SourceRoot -PeBootDrive $letter1
+
+# ============================================================
+# 安装 aria2c（如果存在 HTTP 源）
+# ============================================================
+$needAria2 = $false
+if ($driverMap) {
+    foreach ($entry in $driverMap) {
+        $src = $null
+        if ($DevMode -and $DevConfig.DriverMap.ContainsKey($entry.folder)) {
+            $src = $DevConfig.DriverMap[$entry.folder]
+        }
+        if (-not $src) { $src = $entry.downloadUrl }
+        if ($src -match '^https?://') { $needAria2 = $true; break }
+    }
+}
+if ($Script:ESD_Source -match '^https?://') { $needAria2 = $true }
+
+if ($needAria2) {
     $sevenZipPath = Join-Path $letter1 "bin\7z.exe"
     if (-not (Test-Path $sevenZipPath)) {
-        Write-Host "7z.exe not found in E-PEBoot\bin, cannot proceed with aria2 download." -ForegroundColor Red
+        Write-Host "7z.exe not found in E-PEBoot\bin, cannot install aria2." -ForegroundColor Red
         $aria2Path = $null
     } else {
         $aria2Path = Ensure-Aria2 -PeBootDrive $letter1 -SevenZipExe $sevenZipPath
         if (-not $aria2Path) {
-            Write-Host "Failed to obtain aria2c. Driver download will not work." -ForegroundColor Yellow
+            Write-Host "Failed to obtain aria2c. HTTP downloads will fail." -ForegroundColor Yellow
         }
     }
+} else {
+    $aria2Path = $null
 }
-
-# ============================================================
-# 加载 DriverMap.json（优先从源目录或E-PEBoot，然后扫描所有盘符）
-# ============================================================
-$driverMap = Get-DriverMap -SourceRoot $SourceRoot -PeBootDrive $letter1
 
 # 创建 ISO 目录
 $isoFolder = Join-Path $letter2 "ISO"
@@ -553,7 +592,6 @@ Write-Host "Created ISO directory: $isoFolder" -ForegroundColor Green
 $drvRoot = Join-Path $letter2 "Drivers"
 New-Item -ItemType Directory -Path $drvRoot -Force | Out-Null
 
-# 如果存在 DriverMap，则根据所有条目创建对应的子目录（无论是否下载）
 if ($driverMap) {
     Create-DriverDirsFromMap -BaseDrvRoot $drvRoot -DriverMap $driverMap
 } else {
@@ -571,66 +609,82 @@ if ($driverMap) {
     }
 }
 
-# 8. 询问系统镜像 (WIM/ESD)
+# 8. 询问系统镜像
 Write-Host ""
 Write-Host "Do you want to download/copy system image (WIM/ESD) to USB?" -ForegroundColor Cyan
-if (Get-YesNo "Your choice") {
+if (Get-YesNo "Download system image?") {
     if ($DevMode) {
-        Write-Host "开发模式：将从 $Script:ESD_Source 复制 ESD。" -ForegroundColor Cyan
+        Write-Host "开发模式：将从 $Script:ESD_Source 获取 ESD。" -ForegroundColor Cyan
         $srcPath = $Script:ESD_Source
         $fileName = Split-Path $srcPath -Leaf
         $destFile = Join-Path $isoFolder $fileName
-        if (Test-Path $srcPath) {
-            Write-Host "复制 $srcPath 到 $destFile ..." -ForegroundColor Yellow
-            Copy-Item -Path $srcPath -Destination $destFile -Force
-            if (Test-Path $destFile) {
-                Write-Host "ESD 复制成功。" -ForegroundColor Green
+        if ($srcPath -match '^https?://') {
+            if (-not $aria2Path) {
+                Write-Host "aria2c not available, cannot download HTTP. Skipping." -ForegroundColor Red
             } else {
-                Write-Host "ESD 复制失败。" -ForegroundColor Red
+                if (Download-WithAria2 -Url $srcPath -OutputFile $destFile -Aria2Path $aria2Path) {
+                    Write-Host "ESD 下载成功。" -ForegroundColor Green
+                } else {
+                    Write-Host "ESD 下载失败。" -ForegroundColor Red
+                }
             }
         } else {
-            Write-Host "ESD 源文件不存在: $srcPath" -ForegroundColor Red
+            if (Test-Path $srcPath) {
+                Write-Host "复制 $srcPath 到 $destFile ..." -ForegroundColor Yellow
+                Copy-Item -Path $srcPath -Destination $destFile -Force
+                if (Test-Path $destFile) {
+                    Write-Host "ESD 复制成功。" -ForegroundColor Green
+                } else {
+                    Write-Host "ESD 复制失败。" -ForegroundColor Red
+                }
+            } else {
+                Write-Host "ESD 源文件不存在: $srcPath" -ForegroundColor Red
+            }
         }
     } else {
-        Write-Host "Select source:" -ForegroundColor White
-        Write-Host "a. Default source: $($Script:ESD_Source)"
-        Write-Host "b. Custom source (enter path/URL)"
-        $srcChoice = Read-Host "Enter a or b"
-        $srcPath = $Script:ESD_Source
-        if ($srcChoice -eq 'b') {
-            $srcPath = Read-Host "Enter source path (UNC, local path, or HTTP/HTTPS URL)"
-        } elseif ($srcChoice -ne 'a') {
-            Write-Host "Invalid choice, using default." -ForegroundColor Yellow
-            $srcPath = $Script:ESD_Source
-        }
-
-        if (-not $srcPath) {
-            Write-Host "No source specified, skipping." -ForegroundColor Yellow
+        # 生产模式：提供源选择菜单
+        $srcOptions = @(
+            "使用默认源: $($Script:ESD_Source)",
+            "自定义源（手动输入路径/URL）"
+        )
+        $srcChoice = Show-Menu -Options $srcOptions -Title "Select source for system image" -DefaultIndex 0
+        if ($srcChoice -eq -1) {
+            Write-Host "Cancelled." -ForegroundColor Yellow
         } else {
-            if ($srcPath -match '^https?://') {
+            $srcPath = $null
+            if ($srcChoice -eq 0) {
+                $srcPath = $Script:ESD_Source
+            } else {
+                Write-Host "请输入源路径 (UNC, 本地路径, 或 HTTP/HTTPS URL):" -ForegroundColor White
+                $srcPath = Read-Host
+            }
+            if (-not $srcPath) {
+                Write-Host "No source specified, skipping." -ForegroundColor Yellow
+            } else {
                 $fileName = Split-Path $srcPath -Leaf
                 if (-not $fileName) { $fileName = "image.esd" }
                 $destFile = Join-Path $isoFolder $fileName
-                Write-Host "Downloading from $srcPath ..." -ForegroundColor Yellow
-                & curl.exe -L -o "$destFile" "$srcPath"
-                if ($LASTEXITCODE -ne 0) {
-                    Write-Host "Download failed (error $LASTEXITCODE)." -ForegroundColor Red
-                } else {
-                    Write-Host "Downloaded to $destFile" -ForegroundColor Green
-                }
-            } else {
-                if (-not (Test-Path $srcPath)) {
-                    Write-Host "Source path does not exist." -ForegroundColor Red
-                } else {
-                    $fileName = Split-Path $srcPath -Leaf
-                    $destFile = Join-Path $isoFolder $fileName
-                    Write-Host "Copying $srcPath to $destFile ..." -ForegroundColor Yellow
-                    $sourceDir = Split-Path $srcPath -Parent
-                    & robocopy $sourceDir $isoFolder $fileName /R:0 /W:0 /NDL
-                    if ($LASTEXITCODE -ge 8) {
-                        Write-Host "Copy failed (robocopy exit $LASTEXITCODE)." -ForegroundColor Red
+                if ($srcPath -match '^https?://') {
+                    if (-not $aria2Path) {
+                        Write-Host "aria2c not available, cannot download HTTP. Skipping." -ForegroundColor Red
                     } else {
-                        Write-Host "Copied successfully." -ForegroundColor Green
+                        if (Download-WithAria2 -Url $srcPath -OutputFile $destFile -Aria2Path $aria2Path) {
+                            Write-Host "ESD 下载成功。" -ForegroundColor Green
+                        } else {
+                            Write-Host "ESD 下载失败。" -ForegroundColor Red
+                        }
+                    }
+                } else {
+                    if (Test-Path $srcPath) {
+                        Write-Host "Copying $srcPath to $destFile ..." -ForegroundColor Yellow
+                        Copy-Item -Path $srcPath -Destination $destFile -Force
+                        if (Test-Path $destFile) {
+                            Write-Host "ESD 复制成功。" -ForegroundColor Green
+                        } else {
+                            Write-Host "ESD 复制失败。" -ForegroundColor Red
+                        }
+                    } else {
+                        Write-Host "Source path does not exist." -ForegroundColor Red
                     }
                 }
             }
@@ -640,129 +694,136 @@ if (Get-YesNo "Your choice") {
     Write-Host "Please manually copy *.wim or *.esd image file to $isoFolder" -ForegroundColor Yellow
 }
 
-# 9. 询问驱动下载（如果 DriverMap 存在）
+# 9. 询问驱动下载（高亮菜单）
 if ($driverMap) {
-    $canDownload = if ($DevMode) { $true } else { $aria2Path -ne $null }
-    if ($canDownload) {
+    $hasAnySource = $false
+    foreach ($entry in $driverMap) {
+        $src = $null
+        if ($DevMode -and $DevConfig.DriverMap.ContainsKey($entry.folder)) {
+            $src = $DevConfig.DriverMap[$entry.folder]
+        }
+        if (-not $src) { $src = $entry.downloadUrl }
+        if ($src) { $hasAnySource = $true; break }
+    }
+    if (-not $hasAnySource) {
+        Write-Host "No driver source URLs/paths available. Skipping driver download." -ForegroundColor Yellow
+    } else {
         Write-Host ""
         Write-Host "Do you want to download drivers for specific models?" -ForegroundColor Cyan
-        if (Get-YesNo "Your choice") {
-            Write-Host "Available driver packages:" -ForegroundColor White
-            $index = 0
+        if (Get-YesNo "Download drivers?") {
+            $menuItems = @()
             $displayList = @()
             foreach ($entry in $driverMap) {
-                $index++
                 $displayName = if ($entry.displayName) { $entry.displayName } else { $entry.folder }
-                Write-Host "$index. $displayName (folder: $($entry.folder))"
+                $menuItems += "$displayName (folder: $($entry.folder))"
                 $displayList += $entry
             }
-            Write-Host "$($displayList.Count+1). Download ALL (all packages)"
-            Write-Host "0. Cancel"
+            $menuItems += "Download ALL (all packages)"
+            $menuItems += "Cancel"
 
-            $maxIndex = $displayList.Count + 1
-            $choice = Read-Host "Select number (1-$maxIndex, or 0 to cancel)"
-            $choiceNum = -1
-            if (-not [int]::TryParse($choice, [ref]$choiceNum) -or $choiceNum -lt 0 -or $choiceNum -gt $maxIndex) {
-                Write-Host "Invalid selection, skipping driver download." -ForegroundColor Yellow
-            } else {
-                if ($choiceNum -eq 0) {
-                    Write-Host "Driver download cancelled." -ForegroundColor Yellow
-                } elseif ($choiceNum -eq $maxIndex) {
-                    Write-Host "Downloading all drivers..." -ForegroundColor Cyan
-                    $successCount = 0
-                    $sevenZip = Join-Path $letter1 "bin\7z.exe"
-                    foreach ($entry in $displayList) {
-                        $destFolder = Join-Path $drvRoot $entry.folder
-                        $fileName = ""
-                        $tempFile = ""
-                        $downloadSuccess = $false
+            $choice = Show-Menu -Options $menuItems -Title "Select driver package" -DefaultIndex 0
+            if ($choice -eq -1 -or $choice -eq ($menuItems.Count - 1)) {
+                Write-Host "Driver download cancelled." -ForegroundColor Yellow
+            } elseif ($choice -eq ($menuItems.Count - 2)) {
+                # 下载全部
+                Write-Host "Downloading all drivers..." -ForegroundColor Cyan
+                $successCount = 0
+                $sevenZip = Join-Path $letter1 "bin\7z.exe"
+                foreach ($entry in $displayList) {
+                    $src = $null
+                    if ($DevMode -and $DevConfig.DriverMap.ContainsKey($entry.folder)) {
+                        $src = $DevConfig.DriverMap[$entry.folder]
+                    }
+                    if (-not $src) { $src = $entry.downloadUrl }
+                    if (-not $src) {
+                        Write-Host "Skipping $($entry.folder) – no source specified." -ForegroundColor Yellow
+                        continue
+                    }
 
-                        if ($DevMode) {
-                            $testUrl = $DevConfig.DriverMap[$entry.folder]
-                            if (-not $testUrl) {
-                                Write-Host "Skipping $($entry.folder) – no test driver mapped." -ForegroundColor Yellow
-                                continue
-                            }
-                            if (-not (Test-Path $testUrl)) {
-                                Write-Host "Test driver file not found: $testUrl" -ForegroundColor Red
-                                continue
-                            }
-                            $fileName = [System.IO.Path]::GetFileName($testUrl)
-                            $tempFile = Join-Path $env:TEMP $fileName
-                            Write-Host "`nProcessing $($entry.displayName) (dev copy)..." -ForegroundColor Cyan
-                            Copy-Item -Path $testUrl -Destination $tempFile -Force
-                            if (Test-Path $tempFile) {
-                                $downloadSuccess = $true
-                            } else {
-                                Write-Host "复制失败: $testUrl" -ForegroundColor Red
-                            }
+                    $destFolder = Join-Path $drvRoot $entry.folder
+                    $fileName = [System.IO.Path]::GetFileName($src)
+                    if (-not $fileName) { $fileName = "$($entry.folder).bin" }
+                    $tempFile = Join-Path $env:TEMP $fileName
+                    $downloadSuccess = $false
+
+                    if ($src -match '^https?://') {
+                        if (-not $aria2Path) {
+                            Write-Host "Skipping $($entry.folder) – aria2c not available for HTTP." -ForegroundColor Red
+                            continue
+                        }
+                        Write-Host "`nProcessing $($entry.displayName) (aria2c)..." -ForegroundColor Cyan
+                        if (Download-WithAria2 -Url $src -OutputFile $tempFile -Aria2Path $aria2Path) {
+                            $downloadSuccess = $true
                         } else {
-                            $url = $entry.downloadUrl
-                            if (-not $url) { 
-                                Write-Host "Skipping $($entry.folder) – no download URL." -ForegroundColor Yellow
-                                continue 
-                            }
-                            $fileName = [System.IO.Path]::GetFileName($url)
-                            if (-not $fileName) { $fileName = "$($entry.folder).zip" }
-                            $tempFile = Join-Path $env:TEMP $fileName
-                            Write-Host "`nProcessing $($entry.displayName) ..." -ForegroundColor Cyan
-                            if (Download-DriverWithAria2 -Url $url -OutputFile $tempFile -Aria2Path $aria2Path) {
+                            Write-Host "下载失败，跳过此驱动。" -ForegroundColor Yellow
+                            Read-Host "按 Enter 继续"
+                        }
+                    } else {
+                        if (-not (Test-Path $src)) {
+                            Write-Host "Skipping $($entry.folder) – source file not found: $src" -ForegroundColor Red
+                            continue
+                        }
+                        Write-Host "`nProcessing $($entry.displayName) (local copy)..." -ForegroundColor Cyan
+                        Copy-Item -Path $src -Destination $tempFile -Force
+                        if (Test-Path $tempFile) {
+                            $downloadSuccess = $true
+                        } else {
+                            Write-Host "复制失败: $src" -ForegroundColor Red
+                            Read-Host "按 Enter 继续"
+                        }
+                    }
+
+                    if ($downloadSuccess) {
+                        if (Extract-Driver -FilePath $tempFile -DestFolder $destFolder -SevenZipExe $sevenZip) {
+                            $successCount++
+                            Write-Host "Driver for $($entry.displayName) installed." -ForegroundColor Green
+                        } else {
+                            Write-Host "解压失败，文件: $tempFile" -ForegroundColor Red
+                            Read-Host "按 Enter 继续"
+                        }
+                        Remove-Item $tempFile -Force -ErrorAction SilentlyContinue
+                    }
+                }
+                Write-Host "Downloaded/extracted $successCount drivers." -ForegroundColor Green
+            } else {
+                # 下载单个
+                $selectedEntry = $displayList[$choice]
+                $destFolder = Join-Path $drvRoot $selectedEntry.folder
+                $src = $null
+                if ($DevMode -and $DevConfig.DriverMap.ContainsKey($selectedEntry.folder)) {
+                    $src = $DevConfig.DriverMap[$selectedEntry.folder]
+                }
+                if (-not $src) { $src = $selectedEntry.downloadUrl }
+                if (-not $src) {
+                    Write-Host "No source for this entry." -ForegroundColor Red
+                } else {
+                    $fileName = [System.IO.Path]::GetFileName($src)
+                    if (-not $fileName) { $fileName = "$($selectedEntry.folder).bin" }
+                    $tempFile = Join-Path $env:TEMP $fileName
+                    $downloadSuccess = $false
+
+                    if ($src -match '^https?://') {
+                        if (-not $aria2Path) {
+                            Write-Host "aria2c not available, cannot download HTTP." -ForegroundColor Red
+                        } else {
+                            Write-Host "`nProcessing $($selectedEntry.displayName) (aria2c)..." -ForegroundColor Cyan
+                            if (Download-WithAria2 -Url $src -OutputFile $tempFile -Aria2Path $aria2Path) {
                                 $downloadSuccess = $true
                             } else {
                                 Write-Host "下载失败，跳过此驱动。" -ForegroundColor Yellow
                                 Read-Host "按 Enter 继续"
-                            }
-                        }
-
-                        if ($downloadSuccess) {
-                            if (Extract-Driver -FilePath $tempFile -DestFolder $destFolder -SevenZipExe $sevenZip) {
-                                $successCount++
-                                Write-Host "Driver for $($entry.displayName) installed." -ForegroundColor Green
-                            } else {
-                                Write-Host "解压失败，文件: $tempFile" -ForegroundColor Red
-                                Read-Host "按 Enter 继续"
-                            }
-                            Remove-Item $tempFile -Force -ErrorAction SilentlyContinue
-                        }
-                    }
-                    Write-Host "Downloaded and extracted $successCount drivers." -ForegroundColor Green
-                } else {
-                    $selectedEntry = $displayList[$choiceNum-1]
-                    $destFolder = Join-Path $drvRoot $selectedEntry.folder
-                    $fileName = ""
-                    $tempFile = ""
-                    $downloadSuccess = $false
-
-                    if ($DevMode) {
-                        $testUrl = $DevConfig.DriverMap[$selectedEntry.folder]
-                        if (-not $testUrl) {
-                            Write-Host "No test driver mapped for $($selectedEntry.folder)" -ForegroundColor Red
-                        } elseif (-not (Test-Path $testUrl)) {
-                            Write-Host "Test driver file not found: $testUrl" -ForegroundColor Red
-                        } else {
-                            $fileName = [System.IO.Path]::GetFileName($testUrl)
-                            $tempFile = Join-Path $env:TEMP $fileName
-                            Write-Host "`nProcessing $($selectedEntry.displayName) (dev copy)..." -ForegroundColor Cyan
-                            Copy-Item -Path $testUrl -Destination $tempFile -Force
-                            if (Test-Path $tempFile) {
-                                $downloadSuccess = $true
-                            } else {
-                                Write-Host "复制失败: $testUrl" -ForegroundColor Red
                             }
                         }
                     } else {
-                        $url = $selectedEntry.downloadUrl
-                        if (-not $url) {
-                            Write-Host "No download URL for this entry, skipping." -ForegroundColor Red
+                        if (-not (Test-Path $src)) {
+                            Write-Host "Source file not found: $src" -ForegroundColor Red
                         } else {
-                            $fileName = [System.IO.Path]::GetFileName($url)
-                            if (-not $fileName) { $fileName = "$($selectedEntry.folder).zip" }
-                            $tempFile = Join-Path $env:TEMP $fileName
-                            Write-Host "`nProcessing $($selectedEntry.displayName) ..." -ForegroundColor Cyan
-                            if (Download-DriverWithAria2 -Url $url -OutputFile $tempFile -Aria2Path $aria2Path) {
+                            Write-Host "`nProcessing $($selectedEntry.displayName) (local copy)..." -ForegroundColor Cyan
+                            Copy-Item -Path $src -Destination $tempFile -Force
+                            if (Test-Path $tempFile) {
                                 $downloadSuccess = $true
                             } else {
-                                Write-Host "下载失败，跳过此驱动。" -ForegroundColor Yellow
+                                Write-Host "复制失败: $src" -ForegroundColor Red
                                 Read-Host "按 Enter 继续"
                             }
                         }
@@ -781,11 +842,8 @@ if ($driverMap) {
                 }
             }
         } else {
-            Write-Host "Please manually copy driver files (inf format) to corresponding folders under $drvRoot" -ForegroundColor Yellow
+            Write-Host "Please manually copy driver files to corresponding folders under $drvRoot" -ForegroundColor Yellow
         }
-    } else {
-        Write-Host "Driver download not available (aria2c missing and not in Dev mode)." -ForegroundColor Yellow
-        Write-Host "You can manually place drivers in $drvRoot\对应型号" -ForegroundColor Yellow
     }
 } else {
     Write-Host "DriverMap.json not available, skipping driver download." -ForegroundColor Yellow
