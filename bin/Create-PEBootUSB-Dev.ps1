@@ -169,7 +169,7 @@ function Download-Driver {
         Write-Host "Extraction failed: $_" -ForegroundColor Red
         Remove-Item $zipFile -Force -ErrorAction SilentlyContinue
         return $false
-    }
+    #}
 }
 
 # ============================================================
