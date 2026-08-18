@@ -250,70 +250,50 @@ function Get-CurrentDeviceModel {
 # ============================================================
 
 # Driver Database Path
-
-function Get-DriverDatabasePath
-{
-    $ScriptFolder = Split-Path `
-        -Parent `
-        $script:DriverScriptPath
-
-    return Join-Path `
-        $ScriptFolder `
-        "DriverMap.csv"
+function Get-DriverDatabasePath {
+    $ScriptFolder = Split-Path -Parent $script:DriverScriptPath
+    return Join-Path $ScriptFolder "DriverMap.json"
 }
-# Read Driver database 
-function Get-DriverDatabase
-{
+# Driver DB Found and reading
+function Get-DriverDatabase {
     $DatabaseFile = Get-DriverDatabasePath
-
-    if(-not (Test-Path -LiteralPath $DatabaseFile))
-    {
+    if (-not (Test-Path -LiteralPath $DatabaseFile)) {
         throw "Driver mapping database not found: $DatabaseFile"
     }
-
-    return Import-Csv `
-        -LiteralPath $DatabaseFile
+    # 读取 JSON 并转换为 PowerShell 对象数组
+    $json = Get-Content -Path $DatabaseFile -Raw | ConvertFrom-Json
+    return $json
 }
 
 # Matching the Driver
 
-function Get-DriverPackageMapping
-{
-    param(
-        [string]$DeviceModel
-    )
+function Get-DriverPackageMapping {
+    param([string]$DeviceModel)
 
     $NormalizedModel = Normalize-ModelName $DeviceModel
-
     $Mappings = Get-DriverDatabase
 
-    $Match = $Mappings |
-        Where-Object {
-            $_.Model.Trim().ToUpper() -eq $NormalizedModel
-        } |
-        Select-Object -First 1
+    # 优先精确匹配
+    $Match = $Mappings | Where-Object {
+        $_.models -contains $NormalizedModel
+    } | Select-Object -First 1
 
-    if($Match)
-    {
+    if ($Match) {
         return @{
-            Folder      = $Match.Folder
-            MatchType   = $Match.MatchType
-            DisplayName = $Match.DisplayName
+            Folder      = $Match.folder
+            MatchType   = $Match.matchType
+            DisplayName = $Match.displayName
+            DownloadUrl = $Match.downloadUrl   # 新字段，可后续使用
         }
     }
 
-    #
-    # Latitude 7x30 Family Fallback
-    #
-    if(
-        $NormalizedModel -match "^DELLLATITUDE7[0-9]30$" -or
-        $NormalizedModel -match "^LATITUDE7[0-9]30$"
-    )
-    {
+    # 保留 Latitude 7x30 家族回退逻辑（如仍需要）
+    if ($NormalizedModel -match "^(DELL)?LATITUDE7[0-9]30$") {
         return @{
             Folder      = "Latitude_7x30"
             MatchType   = "FAMILY"
             DisplayName = "Dell Latitude 7x30 Family"
+            DownloadUrl = ""   # 或从 JSON 中寻找特定条目
         }
     }
 
