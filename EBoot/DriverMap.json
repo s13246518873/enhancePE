@@ -1,0 +1,58 @@
+[
+  {
+    "models": ["DELLPRO13PLUSB13250", "DELLPRO13PLUSPB13250", "PRO13PLUSPB13250", "PB13250"],
+    "folder": "Dell_Pro_13_Plus_PB13250",
+    "displayName": "Dell Pro 13 Plus PB13250",
+    "matchType": "EXACT",
+    "downloadUrl": "https://fta.dell.com/0/DIA/Drivers/win11_dellprolaptopse17pb13250lnl_a16.zip"
+  },
+  {
+    "models": ["DELLPRO14PLUSPB14250", "PRO14PLUSPB14250", "PB14250"],
+    "folder": "Dell_Pro_14_Plus_PB14250",
+    "displayName": "Dell Pro 14 Plus PB14250",
+    "matchType": "EXACT",
+    "downloadUrl": "https://fta.dell.com/0/DIA/Drivers/win11_dellprolaptopse17pb14250lnl_a17.zip"
+  },
+  {
+    "models": ["DELLPROTOTYPEQBM1250", "DELLPROTOWERQBM1250", "PROTOWERQBM1250", "QBM1250"],
+    "folder": "Dell_Prototype_QBM1250",
+    "displayName": "Dell QBM1250",
+    "matchType": "ALIAS",
+    "downloadUrl": "https://fta.dell.com/0/DIA/Drivers/win11_dellprodesktopsd14arl_a16.zip"
+  },
+  {
+    "models": ["LATITUDE7320DETACHABLE", "DELLLATITUDE7320DETACHABLE"],
+    "folder": "Latitude_7320_Detachable",
+    "displayName": "Dell Latitude 7320 Detachable",
+    "matchType": "EXACT",
+    "downloadUrl": "https://downloads.dell.com/FOLDER11611334M/1/Latitude-7320-Detachable-TCNRY_Win11_1.0_A10.exe"
+  },
+  {
+    "models": ["LATITUDE7320", "DELLLATITUDE7320"],
+    "folder": "Latitude_7320",
+    "displayName": "Dell Latitude 7320",
+    "matchType": "EXACT",
+    "downloadUrl": "https://downloads.dell.com/FOLDER10956508M/1/7320-X2Y4G_Win11_1.0_A05.exe"
+  },
+  {
+    "models": ["LATITUDE7340", "DELLLATITUDE7340"],
+    "folder": "Latitude_7340",
+    "displayName": "Dell Latitude 7340",
+    "matchType": "EXACT",
+    "downloadUrl": "https://fta.dell.com/0/DIA/Drivers/win11_latitudee15rpl7340_a18.zip"
+  },
+  {
+    "models": ["LATITUDE7350", "DELLLATITUDE7350"],
+    "folder": "Latitude_7350",
+    "displayName": "Dell Latitude 7350",
+    "matchType": "EXACT",
+    "downloadUrl": "https://fta.dell.com/0/DIA/Drivers/win11_latitudee16mtl7350_a17.zip"
+  },
+  {
+    "models": ["LATITUDE7450", "DELLLATITUDE7450"],
+    "folder": "Latitude_7450",
+    "displayName": "Dell Latitude 7450",
+    "matchType": "EXACT",
+    "downloadUrl": "https://fta.dell.com/0/DIA/Drivers/win11_latitudee16mtl7450_a20.zip"
+  }
+]
