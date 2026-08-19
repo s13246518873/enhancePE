@@ -1,147 +1,126 @@
-
-
 # Enhanced PE
 
-本项目提供一键创建增强版 Windows PE 启动 U 盘的完整解决方案。通过自动化脚本，用户可以轻松完成下载、分区、文件复制和驱动目录创建等操作。
+This project provides a complete one-click solution for creating an enhanced Windows PE bootable USB drive. Through automated scripts, users can easily perform downloading, partitioning, file deployment, and driver directory creation.
 
-## 📋 项目概述
+## 📋 Project Overview
 
-Enhanced PE是一个自动化工具，用于将 Windows PE（预安装环境）部署到 U 盘。该工具支持双分区结构，包括启动分区和数据分区，并提供智能下载和进度显示功能。
+Enhanced PE is an automation tool designed to deploy Windows PE (Preinstallation Environment) to a USB drive. It supports a dual-partition architecture, including a boot partition and a data partition, while providing intelligent downloading and real-time progress display.
 
-**主要功能：**
-- 全自动 U 盘制作流程
-- 双分区设计（E-PEBoot 和 E-Data）
-- 智能下载与断点重试
-- 实时进度显示
-- 可选 ESD 镜像复制
-- 稳定的磁盘序列号追踪
+**Key Features:**
+- Fully automated USB creation process
+- Dual-partition design (E-PEBoot and E-Data)
+- Intelligent download with automatic retry
+- Real-time progress display
+- Optional ESD image deployment
+- Stable disk serial number tracking
 
-## 🏗️ 软件架构
+## 🏗️ Software Architecture
 
-```
-仓库根目录/
-├── Boot/                    # BIOS 启动相关文件
-│   ├── BCD                  # 启动配置数据
-│   ├── Fonts/               # 启动字体文件
-│   └── Resources/           # 启动资源文件
-├── EBoot/                   # 增强启动脚本
-│   ├── Driver.ps1           # 驱动配置脚本
-│   ├── Launch.cmd           # 启动命令脚本
-│   └── Main.ps1             # 主程序脚本
-├── EFI/                     # UEFI 启动相关文件
-│   ├── Boot/                # EFI 启动文件
-│   └── Microsoft/Boot/      # Microsoft 启动配置
-├── Sources/                 # PE 系统文件（分卷压缩）
-│   └── boot.7z.001~064      # 分卷压缩包
-├── bin/                     # 工具脚本
-│   ├── 7z.exe               # 7-Zip 压缩工具
-│   ├── 7z.dll               # 7-Zip 动态库
-│   ├── aria2c.exe           # 下载加速工具
-│   ├── oscdimg.exe          # ISO 镜像制作工具
-│   └── Create-PEBootUSBv3.ps1  # 主 PowerShell 脚本
-├── bootmgr                  # BIOS 启动管理器
-├── bootmgr.efi              # UEFI 启动管理器
-└── create-usb.cmd           # 创建 U 盘命令脚本
-```
+```text
+Repository Root/
+├── Boot/                    # BIOS boot-related files
+│   ├── BCD                  # Boot Configuration Data
+│   ├── Fonts/               # Boot font files
+│   └── Resources/           # Boot resource files
+├── EBoot/                   # Enhanced boot scripts
+│   ├── Driver.ps1           # Driver configuration script
+│   ├── Launch.cmd           # Launch command script
+│   └── Main.ps1             # Main application script
+├── EFI/                     # UEFI boot-related files
+│   ├── Boot/                # EFI boot files
+│   └── Microsoft/Boot/      # Microsoft boot configuration
+├── Sources/                 # PE system files (split archives)
+│   └── boot.7z.001~064      # Multi-part archive files
+├── bin/                     # Utility tools and scripts
+│   ├── 7z.exe               # 7-Zip compression tool
+│   ├── 7z.dll               # 7-Zip dynamic library
+│   ├── aria2c.exe           # Download acceleration tool
+│   ├── oscdimg.exe          # ISO image creation tool
+│   └── Create-PEBootUSBv3.ps1  # Main PowerShell script
+├── bootmgr                  # BIOS boot manager
+├── bootmgr.efi              # UEFI boot manager
+└── create-usb.cmd           # USB creation command script
 
-## 🚀 快速开始
+🚀 Quick Start
+System Requirements
+Windows 10 / 11 (64-bit)
+Administrator privileges
+Internet connection (required for the initial PE package download)
+USB flash drive (minimum 8 GB, 16 GB or larger recommended)
+Installation Steps
 
-### 系统要求
+Obtain the Script File
 
-- Windows 10 / 11（64 位）
-- 管理员权限
-- 网络连接（首次下载 PE 包）
-- USB 闪存盘（容量 ≥ 8 GB，推荐 16 GB 以上）
+Download the Create-PE-USB.bat batch file from the repository's bin directory.
 
-### 安装步骤
+Store Locally
 
-1. **获取脚本文件**
-   
-   从本仓库的 bin 目录下载 `Create-PE-USB.bat` 批处理文件。
+Save the .bat file to any local directory (for example, the Desktop).
 
-2. **本地存放**
-   
-   将 `.bat` 文件放在本地任意目录（如桌面）。
+Run as Administrator
 
-3. **以管理员身份运行**
-   
-   右键点击批处理文件，选择「以管理员身份运行」。
+Right-click the batch file and select Run as administrator.
 
-4. **确认操作**
-   
-   按屏幕提示选择目标 USB 磁盘，输入 `CONFIRM` 确认清除数据。
+Confirm the Operation
 
-5. **等待完成**
-   
-   脚本将自动完成所有操作（约 5~15 分钟，取决于网络和 USB 速度）。
+Follow the on-screen prompts to select the target USB disk and enter CONFIRM to acknowledge data deletion.
 
-6. **完成部署**
-   
-   完成后，U 盘即可用于启动设备。
+Wait for Completion
 
-## ⚙️ 配置内网 ESD 复制（可选）
+The script will automatically perform all required operations (typically 5 to 15 minutes, depending on network speed and USB performance).
 
-如需自动从公司内网共享复制系统镜像（.esd），请编辑 `bin/Create-PEBootUSBv3.ps1` 脚本：
+Deployment Complete
 
-```powershell
-$Script:ESD_Source = "\\服务器IP\共享文件夹\文件名.esd"
-```
+Once completed, the USB drive is ready to boot target devices.
 
-脚本会自动检查 E-Data 分区是否有 ≥8 GB 空闲空间，并使用 robocopy 显示复制进度。
+⚙️ Configure Internal ESD Deployment (Optional)
 
-## 📂 文件结构说明
+If you want to automatically copy a Windows image (.esd) from an internal company network share, edit the bin/Create-PEBootUSBv3.ps1 script:
 
-### 启动文件目录
+PowerShell
+1
+$Script:ESD_Source = "\\ServerIP\SharedFolder\FileName.esd"
+2
+``
+Show more lines
 
-| 目录/文件 | 描述 |
-|-----------|------|
-| `Boot/` | BIOS 模式启动文件（BCD、字体、bootmgr） |
-| `EFI/` | UEFI 模式启动文件（bootx64.efi、BCD） |
-| `bootmgr` | BIOS 启动管理器主文件 |
-| `bootmgr.efi` | UEFI 启动管理器主文件 |
+The script will automatically verify that the E-Data partition has at least 8 GB of free space and will use Robocopy to display copy progress.
 
-### PE 系统文件
+📂 Directory Structure Description
+Boot Files
+Directory/File	DescriptionBoot/	BIOS mode boot files (BCD, fonts, bootmgr)
+EFI/	UEFI mode boot files (bootx64.efi, BCD)
+bootmgr	Main BIOS boot manager file
+bootmgr.efi	Main UEFI boot manager file
+PE System Files
+Directory/File	DescriptionSources/boot.7z.*	Windows PE system files (split archives, 64 parts total)
+EBoot/	Enhanced functionality scripts (driver configuration, boot menu)
+Utility Programs
+File	Descriptionbin/7z.exe	7-Zip compression/extraction tool
+bin/7z.dll	7-Zip support library
+bin/aria2c.exe	Multi-threaded download utility
+bin/oscdimg.exe	ISO image creation utility
+📜 Version History
+Version	Major Updatesv3.8	Fixed USB selection input validation issues; changed partition label to E-PEBoot; implemented disk serial number tracking
+v3.7	Fixed DiskPart syntax errors and improved error messages
+v3.6	Added disk serial number tracking for improved stability
+v3.5	Added comprehensive progress display (download, PE deployment, ESD copy)
+v3.0	English user interface and stable partitioning logic
+⚠️ Important Notes
+Data Safety
+Creating the USB drive will erase all existing partitions. Be sure to back up any important data beforehand.
 
-| 目录/文件 | 描述 |
-|-----------|------|
-| `Sources/boot.7z.*` | Windows PE 系统文件（分卷压缩，共 64 部分） |
-| `EBoot/` | 增强功能脚本（驱动配置、启动菜单） |
+Privilege Requirements
 
-### 工具程序
+Partitioning operations require administrator privileges. Always run the tool as an administrator.
 
-| 文件 | 描述 |
-|------|------|
-| `bin/7z.exe` | 7-Zip 压缩/解压工具 |
-| `bin/7z.dll` | 7-Zip 支持库 |
-| `bin/aria2c.exe` | 多线程下载工具 |
-| `bin/oscdimg.exe` | ISO 镜像创建工具 |
+Network Requirements
 
-## 📜 版本历史
+The initial run downloads approximately 100 to 200 MB of PE package files. Ensure a stable network connection.
 
-| 版本 | 主要更新 |
-|------|----------|
-| v3.8 | 修复 USB 选择输入验证错误；分区标签改为 E-PEBoot；使用磁盘序列号追踪 |
-| v3.7 | 修复 diskpart 语法错误，改进错误提示 |
-| v3.6 | 加入磁盘序列号追踪，提高稳定性 |
-| v3.5 | 全面添加进度显示（下载、PE 复制、ESD 复制） |
-| v3.0 | 英文界面，稳定分区逻辑 |
+Antivirus Software
 
-## ⚠️ 注意事项
+Some antivirus products may mistakenly flag 7z.exe or aria2c.exe. Add them to the trusted list or temporarily disable antivirus protection if necessary.
+📧 Technical Support
 
-1. **数据安全**
-   - 制作 U 盘会清除所有现有分区，请务必提前备份重要数据
-
-2. **权限要求**
-   - 分区操作需要管理员权限，请务必以管理员身份运行
-
-3. **网络需求**
-   - 首次运行需下载约 100~200 MB 的 PE 压缩包，请确保网络畅通
-
-4. **防病毒软件**
-   - 部分防病毒软件可能误报 7z.exe 或 aria2c.exe，请添加信任或暂时禁用
-
-## 📧 技术支持
-
----
-
-Happy Deploying！ 🚀
+Happy Deploying! 🚀
